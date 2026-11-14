@@ -11,6 +11,11 @@ editor_options:
 
 library(tidyverse)
 library(rinat)
+library(httr2)
+
+park_info <- read_csv("park_info.csv")
+
+
 ```
 
 ```{r}
@@ -79,6 +84,13 @@ find_place_by_name <- function(name) {
 find_place_by_name("Acadia National Park")
 
 
+
+
+park_info |>
+  mutate(
+    
+  )
+
 ```
 
 
@@ -92,4 +104,21 @@ top5_species <- tibble(
 top5_species
 ```
 
+
+
+
+```{r}
+obs <- get_inat_obs(place_id = 72841, quality = "research", maxresults = 10000, lat)   # max 10000
+
+top_species <- obs |>
+  count(scientific_name, common_name, iconic_taxon_name, sort = TRUE) |>
+  slice_head(n = 20)
+top_species
+
+ggplot(top_species, aes(n, fct_reorder(coalesce(common_name, scientific_name), n),
+                        fill = iconic_taxon_name)) +
+  geom_col() +
+  labs(x = "Research-grade observations", y = NULL, fill = "Group",
+       title = "Most observed species")
+```
 

@@ -34,7 +34,7 @@ parks <- data$data
 
 ```{r}
 location <- parks |>
-  select(fullName,parkCode,longitude, latitude)
+  select(fullName,parkCode,longitude, latitude, designation)
 ```
 
 
@@ -67,7 +67,9 @@ hour<- as.list(parks$operatingHours)
 
 ```{r}
 park_info <- parks |>
-  select(fullName,name, parkCode,states, longitude, latitude,latLong, activities, entranceFees, operatingHours, entrancePasses, url, description, weatherInfo)
+  select(fullName,name, parkCode,states, longitude, latitude,latLong, activities, entranceFees, operatingHours, entrancePasses, url, description, weatherInfo, designation)
+
+
 ```
 
 ```{r}
