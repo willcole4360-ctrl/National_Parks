@@ -17,7 +17,7 @@ library(shiny)
 library(leaflet)
 library(tidyverse)
 
-points <- read_csv("~/CDWTesting/NoelleCole_Collab/National_Parks/park_info.csv") |>
+points <- read_csv("park_info.csv") |>
   rename(
     lat = latitude,
     lng = longitude
