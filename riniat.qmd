@@ -1,124 +1,81 @@
 ---
 title: "rinat_test"
-format:
-  html: default
-editor_options:
-  chunk_output_type: console
+format: html
 ---
 
-
-```{r libs}
-
+```{r setup}
 library(tidyverse)
 library(rinat)
-library(httr2)
 
-park_info <- read_csv("park_info.csv")
+#load the park info from the NPS api pull.
+
+park_info <- read_csv("~/CDWTesting/NoelleCole_Collab/National_Parks/park_info.csv")
+
+#Pulling obs from inat takes a long time and errors out if we try to do too many at once. Only pullin national park data makes this easier.
+national_parks <-
+  park_info |>
+  filter(designation == "National Park")
 
 
 ```
 
-```{r}
-# iNaturalist place_id
-#  - find it in the URL of a place page on inaturalist.org
-place <- 72841
-```
 
 
 ```{r}
 
-api_key <- api_key
-
-# Example: Get alerts for Acadia and Denali parks
-req <- request("https://developer.nps.gov/api/v1/parks") |> 
-  req_url_query(limit = 500, api_key = api_key)
-
-resp <- req_perform(req)
-
-# Parse the JSON response into an R list/data frame
-data <- resp |> 
-  resp_body_string() |> 
-  fromJSON(flatten = TRUE)
-
-# View alerts data frame
-parks <- data$data
-```
-
-```{r}
-location <- parks |>
-  select(fullName,parkCode,longitude, latitude)
-```
-
-
-
-
-## Species snapshot for a place
-
-###iNat's own stats, top 5 only
-
-```{r}
-stats <- get_inat_taxon_stats(bounds, place = place)
-
-str(stats, max.level = 1)
-
-stats$total     # number of different taxa (species, genus, etc.) observed
-
-# The 5 most observed species
-indepth <- stats$species_counts
-str(indepth, max.level = 2)
-```
-
-
-```{r}
-
-
-find_place_by_name <- function(name) {
-  resp <- request("https://api.inaturalist.org/v1/places/autocomplete") |>
-    req_url_query(q = name) |>
-    req_perform() |>
-    resp_body_json()
-
-  map(resp$results, \(p) tibble(id = p$id, name = p$display_name)) |> list_rbind()
+# this function creates the S W N E Bounds needed for the observation pull used later
+make_bounds <- function(lat, long, radius_km = 25){
+  dif_lat <- radius_km/111
+  dif_long <- radius_km/(111* cos(lat * pi / 180))
+  c(lat - dif_lat, long - dif_long, lat + dif_lat, long + dif_long)
 }
 
-find_place_by_name("Acadia National Park")
+#this uses map2 to create the bounds variable using lat, long, and the make_bounds function from earlier.
+national_parks <- national_parks |>
+  mutate(bounds = map2(latitude, longitude, make_bounds))
 
 
+obs_info <-
+  national_parks |>
+  mutate(findings = map(bounds, function(b){
+    Sys.sleep(1) # need to let the inat api rest, otherwise it gets mad and errors
+    tryCatch(get_inat_obs(bounds = b,quality = "research", maxresults = 1000),
+             error = function(e) NULL) # was having issues with the code erroring out. After looking it up, this was a solution used by others.
+  }))
+
+obs_info <- 
+  obs_info|>
+  drop_na(findings)
 
 
-park_info |>
-  mutate(
-    
-  )
+#here, we expand the data and grab the pieces that we want to keep.
+pull_details <- function(df, list_var) {
+  df |>
+    mutate(
+      scientific_name = map({{ list_var }}, \(x) x$scientific_name),
+      common_name     = map({{ list_var }}, \(x) x$common_name),
+      taxon_name      = map({{ list_var }}, \(x) x$iconic_taxon_name),
+      species_guess      = map({{ list_var }}, \(x) x$species_guess)
+    )
+}
+
+greater_deets <- pull_details(df = obs_info, list_var = findings)
+
+expanded_species <-
+  greater_deets|>
+  unnest(c(scientific_name, common_name, taxon_name, species_guess), keep_empty = TRUE)
+
+species_count_by_park <-
+  expanded_species |>
+    mutate(scientific_name = na_if(scientific_name, "")) |>
+    group_by(fullName) |>
+    count(species_guess) |>
+    arrange(desc(n))
+
+write_csv(species_count_by_park, "~/CDWTesting/NoelleCole_Collab/National_Parks/species_count_by_park.csv")
+write_csv(expanded_species, "~/CDWTesting/NoelleCole_Collab/National_Parks/expanded_species.csv")
+
+species_count_by_park |>
+  count(fullName)
 
 ```
-
-
-
-```{r}
-top5_species <- tibble(
-  scientific_name = indepth$taxon$name,
-  iconic_taxon_name = indepth$taxon$iconic_taxon_name,
-  count = parse_number(indepth$count)     # count comes in as text
-)
-top5_species
-```
-
-
-
-
-```{r}
-obs <- get_inat_obs(place_id = 72841, quality = "research", maxresults = 10000, lat)   # max 10000
-
-top_species <- obs |>
-  count(scientific_name, common_name, iconic_taxon_name, sort = TRUE) |>
-  slice_head(n = 20)
-top_species
-
-ggplot(top_species, aes(n, fct_reorder(coalesce(common_name, scientific_name), n),
-                        fill = iconic_taxon_name)) +
-  geom_col() +
-  labs(x = "Research-grade observations", y = NULL, fill = "Group",
-       title = "Most observed species")
-```
-

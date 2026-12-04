@@ -1,0 +1,112 @@
+---
+title: "Point Explorer"
+output:
+  flexdashboard::flex_dashboard:
+    orientation: columns
+    vertical_layout: fill
+runtime: shiny
+---
+
+[formatting tool for flexdashboard](https://rstudio.github.io/flexdashboard/articles/using.html)
+
+
+
+```{r setup, include=FALSE}
+library(flexdashboard)
+library(shiny)
+library(leaflet)
+library(tidyverse)
+
+points <- read_csv("~/CDWTesting/NoelleCole_Collab/National_Parks/park_info.csv") |>
+  rename(
+    lat = latitude,
+    lng = longitude
+  ) |>
+  filter(designation == "National Park")
+```
+
+Column {data-width=600}
+-----------------------------------------------------------------------
+
+### Map (click a point)
+
+```{r}
+# Holds the parkCode of the clicked point; NULL until the user clicks
+selected_id <- reactiveVal(NULL)
+
+# Shared reactives (kept here so they don't create an empty tab on the right)
+sel_point <- reactive({
+  req(selected_id())
+  filter(points, parkCode == selected_id())
+})
+
+sel_details <- reactive({
+  req(selected_id())
+  filter(details, parkCode == selected_id())
+})
+
+labels <- str_c("<strong>", points$name, "</strong>") |>
+  lapply(htmltools::HTML)
+
+output$map <- renderLeaflet({ # both acts as an output for the map and an input for the details in the panels.
+  leaflet(points) |>
+    setView(-96, 37.8, 4) |>
+    addTiles() |>
+    addCircleMarkers( # these are buttons we can click. shiny stores the associated ~parkCode from layerId  =. under input$map_marker_click$id
+      lng = ~lng, lat = ~lat,
+      layerId = ~parkCode,          # comes back as input$map_marker_click$id
+      radius = 8,
+      fillColor = "#2c7fb8",
+      weight = 2,
+      opacity = 1,
+      color = "white",
+      dashArray = "3",
+      fillOpacity = 0.7,
+      label = labels,
+      labelOptions = labelOptions(
+        style = list("font-weight" = "normal", padding = "3px 8px"),
+        textsize = "15px",
+        direction = "auto"))
+})
+
+observeEvent(input$map_marker_click, { # when a new map_marker_click is updated by the user, an event is triggierd.
+  selected_id(input$map_marker_click$id) #sets the clicked park as the new selected_id, setting off our other reactipn items and updating the tabs on the right. leaflet calls it $id
+})
+
+
+
+leafletOutput("map", height = "100%")
+```
+
+Column {data-width=400 .tabset}
+-----------------------------------------------------------------------
+
+### Info
+
+```{r}
+?tagList
+
+
+renderUI({
+  selected_point <- sel_point() #establish the selected point.
+  tagList( # taglist wrapps all p() statements together so they are all displayed. otherwise it just shows the last statement. from html tools
+    p(selected_point$name),
+    p(str_c("Designation: ", selected_point$designation)),
+    p(str_c("State(s): ", selected_point$states)),
+    p(str_c("Coordinates: ", selected_point$lat, ", ", selected_point$lng)),
+    p(selected_point$description)
+  )
+})
+```
+
+### Frequently seen species
+
+```{r}
+
+```
+
+### weather and percipitation??
+
+```{r}
+
+```
