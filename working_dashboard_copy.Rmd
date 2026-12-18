@@ -8,15 +8,52 @@ runtime: shiny
 ---
 
 <!-- [formatting tool for flexdashboard](https://rstudio.github.io/flexdashboard/articles/using.html) -->
-About
+About {data-icon=ion-information-circled}
 =====================================  
 
-Welcome to The United States National Parks trip planner. Our goal is to make information about The National Parks accessible and easily understandable, specifically for travel plans. To do this we grabbed data from the National Parks API which describes the parks, where they are, and what they do, as well as data from other sources such as visitation use data taken from the national Parks page, and INaturalist data, also taken with the use of an API. We were then able to combine all of this data using location 
 
-what we grabbed, where from, the joins, lat long, openmedio, webscrape visitation use, and api for inat
+<p style="color: #1967BE; font-size: 1.5em;">**Welcome**</p>
 
 
-Parks Map
+Welcome to The United States National Parks trip planner. Our goal is to make information about The National Parks accessible and easily understandable, specifically for travel plans. 
+
+
+
+Column {data-width=700}
+-----------------------------------------------------------------------
+
+<p style="color: #1967BE; font-size: 1.5em;">**Cite Navigation:**</p>
+
+**Cite and Data Info:**
+
+All of the information about this cite and the data used to create it lies in the [About] Page. 
+
+
+**Park Info:**
+
+Information about the parks themselves, lies in the [Parks Map and Info] Page. Each National Park can be found on the map on the left side of the screen. Once a park is chosen, information about the parks, visitor use, species, and weather can be found on the right hand side of the page. The species can be filtered by taxon, and the weather data can be filtered by year. 
+
+**Comparing Parks:**
+
+If you have a query and would like to compare multiple parks by a certain variable, you can use the [Comparing Parks] Page to help answer this. The x-axis can include____ and the y-axis can include___.
+
+
+
+<p style="color: #1967BE; font-size: 1.5em;">**Data Information:**</p>
+
+To gather the data we use, we first collected data from the [National Parks API](https://www.nps.gov/subjects/developer/api-documentation.htm) give us the names of parks, where they are, and what they do. To get broader information such as species data, weather data, and visitation data we pulled from some other sources. Our visitation data was scraped from the [National Parks Service website](https://irmaservices.nps.gov/), and our weather data was scraped from ___, and both of these were joined to our data by the park name. Our species data was collected from the [INaturalist API](https://api.inaturalist.org/v1/docs/), and was joined to our data by location. 
+
+Column
+-----------------------------------------------------------------------
+
+
+
+```{r, out.width="75%",fig.align='center'}
+knitr::include_graphics("logo.png")
+```
+
+
+Parks Map and Info {data-icon=ion-android-compass}
 =====================================  
 
 ```{r setup, include=FALSE}
@@ -143,5 +180,9 @@ renderUI({
 
 ```
 
-Comparing Parks
+Comparing Parks {data-icon=ion-ios-settings}
 =====================================  
+
+
+
+
