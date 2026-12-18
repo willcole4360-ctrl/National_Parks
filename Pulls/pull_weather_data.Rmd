@@ -46,7 +46,7 @@ functionize the one park bit
 ```{r function}
 get_weather <- function(i) {
   
-  Sys.sleep(1)   # be polite because we are nice. Also because open-meteo will error if we dont...
+  Sys.sleep(30)   # we have to use mad sys.sleep here because we are pulling a lot of data.
 
   url <- str_c("https://archive-api.open-meteo.com/v1/archive",
                "?latitude=", national_parks$latitude[i],
@@ -83,6 +83,11 @@ weather <- map(1:nrow(national_parks), get_weather) |>
   list_rbind()
 
 write_csv(weather, "../csvs/nps_monthly_weather.csv")
+
+
+weather <- read_csv("../csvs/nps_monthly_weather.csv")
+
+
 ```
 
 
@@ -93,7 +98,6 @@ yell_2025 <- weather |>
   filter(park_code == "yell", year == 2024) |>
   mutate(month = factor(month.abb[month], levels = month.abb))
 
-# Temperature: avg line with shaded high-low range
 ggplot(yell_2025, aes(x = month, group = 1)) +
   geom_ribbon(aes(ymin = avg_low_f, ymax = avg_high_f), fill = "steelblue", alpha = 0.3) +
   geom_line(aes(y = avg_temp_f), color = "steelblue", linewidth = 1) +
@@ -101,7 +105,6 @@ ggplot(yell_2025, aes(x = month, group = 1)) +
        subtitle = "Line = average; shaded = average low to average high",
        x = NULL, y = "°F")
 
-# Precipitation: monthly totals as bars
 ggplot(yell_2025, aes(x = month, y = total_precip_in)) +
   geom_col(fill = "steelblue") +
   labs(title = "Yellowstone monthly precipitation, 2025", x = NULL, y = "Inches")
