@@ -111,3 +111,32 @@ top_species_images <- left_join(top_species, photos, by = c("fullName", "scienti
 
 write_csv(top_species_images, "../csvs/top_species_images.csv")
 ```
+
+## Top species per park by taxon
+
+```{r species by taxon}
+# keep the 5 most common taxa, everything else goes into "Other"
+taxon_obs <- all_obs |>
+  mutate(taxon = fct_collapse(iconic_taxon_name,
+                              Plants = "Plantae",
+                              Birds = "Aves",
+                              Mammals = "Mammalia",
+                              Insects = "Insecta",
+                              Reptiles = "Reptilia",
+                              other_level = "Other"))
+
+# top 10 species per park within each taxon
+top_by_taxon <- taxon_obs |>
+  filter(scientific_name != "") |>
+  count(fullName, taxon, scientific_name, common_name) |>
+  group_by(fullName, taxon) |>
+  slice_max(n, n = 10)
+
+# add the overall top 10 as "All", then attach photos
+top_species_by_taxon <- top_species |>
+  mutate(taxon = "All") |>
+  bind_rows(top_by_taxon) |>
+  left_join(photos, by = c("fullName", "scientific_name"))
+
+write_csv(top_species_by_taxon, "../csvs/top_species_by_taxon.csv")
+```
