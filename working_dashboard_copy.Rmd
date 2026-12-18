@@ -1,0 +1,147 @@
+---
+title: "Park Explorations"
+output:
+  flexdashboard::flex_dashboard:
+    orientation: columns
+    vertical_layout: fill
+runtime: shiny
+---
+
+<!-- [formatting tool for flexdashboard](https://rstudio.github.io/flexdashboard/articles/using.html) -->
+About
+=====================================  
+
+Welcome to The United States National Parks trip planner. Our goal is to make information about The National Parks accessible and easily understandable, specifically for travel plans. To do this we grabbed data from the National Parks API which describes the parks, where they are, and what they do, as well as data from other sources such as visitation use data taken from the national Parks page, and INaturalist data, also taken with the use of an API. We were then able to combine all of this data using location 
+
+what we grabbed, where from, the joins, lat long, openmedio, webscrape visitation use, and api for inat
+
+
+Parks Map
+=====================================  
+
+```{r setup, include=FALSE}
+library(flexdashboard)
+library(shiny)
+library(leaflet)
+library(tidyverse)
+
+points <- read_csv("csvs/park_info.csv") |>
+  rename(
+    lat = latitude,
+    lng = longitude
+  ) |>
+  filter(designation == "National Park")
+
+# top 10 species per park with photos (from pull_inat_data.qmd)
+# add parkCode so sel_details() can filter by the clicked park
+details <- read_csv("csvs/top_species_images.csv") |>
+  left_join(select(points, fullName, parkCode), by = "fullName")
+```
+
+Column {data-width=600}
+-----------------------------------------------------------------------
+
+### Map (click a point)
+
+```{r}
+# Holds the parkCode of the clicked point; NULL until the user clicks
+selected_id <- reactiveVal(NULL)
+
+# Shared reactives (kept here so they don't create an empty tab on the right)
+sel_point <- reactive({
+  req(selected_id())
+  filter(points, parkCode == selected_id())
+})
+
+sel_details <- reactive({
+  req(selected_id())
+  filter(details, parkCode == selected_id())
+})
+
+labels <- str_c("<strong>", points$name, "</strong>") |>
+  lapply(htmltools::HTML)
+
+output$map <- renderLeaflet({ # both acts as an output for the map and an input for the details in the panels.
+  leaflet(points) |>
+    setView(-96, 37.8, 4) |>
+    addTiles() |>
+    addCircleMarkers( # these are buttons we can click. shiny stores the associated ~parkCode from layerId  =. under input$map_marker_click$id
+      lng = ~lng, lat = ~lat,
+      layerId = ~parkCode,          # comes back as input$map_marker_click$id
+      radius = 8,
+      fillColor = "#2c7fb8",
+      weight = 2,
+      opacity = 1,
+      color = "white",
+      dashArray = "3",
+      fillOpacity = 0.7,
+      label = labels,
+      labelOptions = labelOptions(
+        style = list("font-weight" = "normal", padding = "3px 8px"),
+        textsize = "15px",
+        direction = "auto"))
+})
+
+observeEvent(input$map_marker_click, { # when a new map_marker_click is updated by the user, an event is triggierd.
+  selected_id(input$map_marker_click$id) #sets the clicked park as the new selected_id, setting off our other reactipn items and updating the tabs on the right. leaflet calls it $id
+})
+
+
+
+leafletOutput("map", height = "100%")
+```
+
+Column {data-width=400 .tabset}
+-----------------------------------------------------------------------
+
+### Info
+
+```{r}
+
+renderUI({
+  selected_point <- sel_point() #establish the selected point.
+  tagList( 
+    p(h3(selected_point$name)),
+    p(strong("Designation: "), selected_point$designation), # strong bolds the label
+    p(strong("State(s): "), selected_point$states),
+    p(strong("Coordinates: "), str_c(selected_point$lat, ", ", selected_point$lng)),
+    p(selected_point$description)
+  )
+})
+```
+
+### Frequently seen species
+
+```{r}
+renderUI({
+  selected_point <- sel_point() #
+  species <- sel_details() #
+  tagList(
+    p(h3(selected_point$name)),
+    map(seq_len(nrow(species)), \(i) tagList( # repeats for each image
+      img(src = species$image_url[i], width = 200),
+      p(strong(species$common_name[i]), str_c(" - ", species$n[i], " observations")),
+      p(species$citation[i])
+    ))
+  )
+})
+```
+
+### weather and percipitation??
+
+```{r}
+
+renderUI({
+  selected_point <- sel_point()
+  tagList( 
+    p(h3(selected_point$name)),
+    p(strong("Weather Info: "), selected_point$weatherInfo)
+  )
+})
+
+
+
+```
+
+Comparing Parks
+=====================================  

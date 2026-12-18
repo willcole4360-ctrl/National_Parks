@@ -67,14 +67,26 @@ hour<- as.list(parks$operatingHours)
 
 ```{r}
 park_info <- parks |>
-  select(fullName,name, parkCode,states, longitude, latitude,latLong, activities, entranceFees, operatingHours, entrancePasses, url, description, weatherInfo, designation)|>
-  unnest(entranceFees = entranceFees)|>
-  filter(title %in% c("Entrance - Per Person", "Entrance - Private Vehicle"))|>
-  select(!description)|>
-  pivot_wider(names_from = title, values_from = cost)
-
+  select(fullName,name, parkCode,states, longitude, latitude,latLong, activities, entranceFees, operatingHours, entrancePasses, url, description, weatherInfo, designation)
 
 ```
+
+```{r}
+fee_stuff <- park_info|>
+  unnest(entranceFees = entranceFees)|>
+  select(!description)|>
+  filter(title %in% c("Entrance - Per Person", "Entrance - Private Vehicle"))|>
+  pivot_wider(names_from = title, values_from = cost)|>
+  rename(person_fee = `Entrance - Per Person`,
+         vehicle_fee = `Entrance - Private Vehicle`)|>
+  select(parkCode, person_fee, vehicle_fee)
+```
+
+```{r}
+joined <- park_info |>
+  full_join(fee_stuff, by = "parkCode")
+```
+
 
 ```{r}
 library(readr)
