@@ -12,3 +12,11 @@ species_count_by_park.csv shows the count for each species for a given park. thi
 
 We didn't end up using any branching in GitHub while working on this. We instead worked in separate folders and communicated to make sure we didnt get any merge conflicts.
 I think we will likely end up using branching and pull requests once we start to work on the shiny app.
+
+
+
+
+Still need:
+  Fee data
+  park info data pull doesn't work?
+  Park images from NPS API

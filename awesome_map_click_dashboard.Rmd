@@ -1,5 +1,5 @@
 ---
-title: "Point Explorer"
+title: "Park Explorations"
 output:
   flexdashboard::flex_dashboard:
     orientation: columns
@@ -7,7 +7,7 @@ output:
 runtime: shiny
 ---
 
-[formatting tool for flexdashboard](https://rstudio.github.io/flexdashboard/articles/using.html)
+<!-- [formatting tool for flexdashboard](https://rstudio.github.io/flexdashboard/articles/using.html) -->
 
 
 
@@ -23,6 +23,11 @@ points <- read_csv("park_info.csv") |>
     lng = longitude
   ) |>
   filter(designation == "National Park")
+
+# top 10 species per park with photos (from pull_inat_data.qmd)
+# add parkCode so sel_details() can filter by the clicked park
+details <- read_csv("csvs/top_species_images.csv") |>
+  left_join(select(points, fullName, parkCode), by = "fullName")
 ```
 
 Column {data-width=600}
@@ -84,16 +89,14 @@ Column {data-width=400 .tabset}
 ### Info
 
 ```{r}
-?tagList
-
 
 renderUI({
   selected_point <- sel_point() #establish the selected point.
-  tagList( # taglist wrapps all p() statements together so they are all displayed. otherwise it just shows the last statement. from html tools
-    p(selected_point$name),
-    p(str_c("Designation: ", selected_point$designation)),
-    p(str_c("State(s): ", selected_point$states)),
-    p(str_c("Coordinates: ", selected_point$lat, ", ", selected_point$lng)),
+  tagList( 
+    p(h3(selected_point$name)),
+    p(strong("Designation: "), selected_point$designation), # strong bolds the label
+    p(strong("State(s): "), selected_point$states),
+    p(strong("Coordinates: "), str_c(selected_point$lat, ", ", selected_point$lng)),
     p(selected_point$description)
   )
 })
@@ -102,11 +105,32 @@ renderUI({
 ### Frequently seen species
 
 ```{r}
-
+renderUI({
+  selected_point <- sel_point() #
+  species <- sel_details() #
+  tagList(
+    p(h3(selected_point$name)),
+    map(seq_len(nrow(species)), \(i) tagList( # repeats for each image
+      img(src = species$image_url[i], width = 200),
+      p(strong(species$common_name[i]), str_c(" - ", species$n[i], " observations")),
+      p(species$citation[i])
+    ))
+  )
+})
 ```
 
 ### weather and percipitation??
 
 ```{r}
+
+renderUI({
+  selected_point <- sel_point()
+  tagList( 
+    p(h3(selected_point$name)),
+    p(strong("Weather Info: "), selected_point$weatherInfo)
+  )
+})
+
+
 
 ```

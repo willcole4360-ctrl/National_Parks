@@ -74,7 +74,7 @@ park_info <- parks |>
 
 ```{r}
 library(readr)
-write_csv(park_info, "park_info.csv")
+write_csv(park_info, "csvs/park_info.csv")
 ```
 
 

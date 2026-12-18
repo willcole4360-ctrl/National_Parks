@@ -1,0 +1,65 @@
+---
+title: "Pull_visitor_data"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(httr)
+library(jsonlite)
+library(janitor)
+
+# grab parks from list
+national_parks <- read_csv("../park_info.csv") |>
+  filter(designation == "National Park") |>
+  select(park_code = parkCode, 
+         park_name = fullName)
+
+```
+
+
+```{r}
+
+# visitation data site uses uppercase
+unit_codes <- str_to_upper(national_parks$park_code)
+
+# establish range
+end_year   <- year(Sys.Date()) - 1
+start_year <- end_year - 4
+
+# make url
+url <- str_c("https://irmaservices.nps.gov/v3/rest/stats/visitation",
+             "?unitCodes=", str_c(unit_codes, collapse = ","),
+             "&startMonth=1&startYear=", start_year,
+             "&endMonth=12&endYear=", end_year)
+
+response <- GET(url, add_headers(Accept = "application/json"))
+
+visits <- fromJSON(content(response, as = "text")) |>
+  clean_names() # from janitor
+
+# One row per park-year, one column per month (1-12)
+visits_wide <- visits |>
+  select(unit_name, 
+         year, 
+         month, 
+         recreation_visitors, 
+         unit_code) |>
+  pivot_wider(names_from = month, 
+              values_from = recreation_visitors)
+
+write_csv(visits_wide, "../csvs/nps_monthly_visitors.csv")
+```
+
+
+```{r visitor draft graph}
+visits |>
+  filter(unit_code == "YELL") |>
+  ggplot(aes(x = month, y = recreation_visitors, color = factor(year))) +
+  geom_line() +
+  geom_point() +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  scale_y_continuous(labels = scales::comma) + #slap a comma on that y axis for prettyness..
+  labs(title = "Yellowstone monthly recreation visitors",
+       x = NULL, y = "Recreation visitors", color = "Year")
+```

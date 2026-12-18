@@ -1,0 +1,108 @@
+---
+title: "pull_weather_data"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(httr)
+library(jsonlite)
+library(janitor)
+```
+
+
+
+```{r pull park data}
+# grab info made by nps api in park_info.csv
+national_parks <- read_csv("../park_info.csv") |>
+  filter(designation == "National Park") |>
+  select(park_code = parkCode, 
+         park_name = fullName, 
+         latitude, 
+         longitude)
+
+# est years
+end_year   <- year(Sys.Date()) - 1
+start_year <- end_year - 4
+```
+
+one park pull
+```{r one , eval=FALSE, include=FALSE}
+url1 <- str_c("https://archive-api.open-meteo.com/v1/archive",
+              "?latitude=", national_parks$latitude[1],
+              "&longitude=", national_parks$longitude[1],
+              "&start_date=", start_year, "-01-01",
+              "&end_date=", end_year, "-12-31",
+              "&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum",
+              "&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto")
+
+one_park <- GET(url1)
+
+details <- fromJSON(content(one_park, as = "text"))
+str(details$daily)   # one vector per weather variable, one value per day
+```
+
+functionize the one park bit
+```{r function}
+get_weather <- function(i) {
+  
+  Sys.sleep(1)   # be polite because we are nice. Also because open-meteo will error if we dont...
+
+  url <- str_c("https://archive-api.open-meteo.com/v1/archive",
+               "?latitude=", national_parks$latitude[i],
+               "&longitude=", national_parks$longitude[i],
+               "&start_date=", start_year, "-01-01",
+               "&end_date=", end_year, "-12-31",
+               "&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum",
+               "&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto")
+
+  details <- fromJSON(content(GET(url), as = "text"))
+
+  #organize, clean etc. make some good names
+  as_tibble(details$daily) |>
+    mutate(date  = ymd(time),
+           year  = year(date),
+           month = month(date)) |>
+    group_by(year, month) |>
+    summarize(avg_high_f    = mean(temperature_2m_max),
+              avg_low_f     = mean(temperature_2m_min),
+              avg_temp_f    = mean(temperature_2m_mean),
+              total_precip_in = sum(precipitation_sum),
+              .groups = "drop") |>
+    mutate(park_code = national_parks$park_code[i],
+           park_name = national_parks$park_name[i])
+}
+
+get_weather(1)
+```
+
+Ok cool so do that for all of them now I dare you
+
+```{r all parks}
+weather <- map(1:nrow(national_parks), get_weather) |>
+  list_rbind()
+
+write_csv(weather, "../csvs/nps_monthly_weather.csv")
+```
+
+
+graph plan
+
+```{r graf plan}
+yell_2025 <- weather |>
+  filter(park_code == "yell", year == 2024) |>
+  mutate(month = factor(month.abb[month], levels = month.abb))
+
+# Temperature: avg line with shaded high-low range
+ggplot(yell_2025, aes(x = month, group = 1)) +
+  geom_ribbon(aes(ymin = avg_low_f, ymax = avg_high_f), fill = "steelblue", alpha = 0.3) +
+  geom_line(aes(y = avg_temp_f), color = "steelblue", linewidth = 1) +
+  labs(title = "Yellowstone monthly temperature",
+       subtitle = "Line = average; shaded = average low to average high",
+       x = NULL, y = "°F")
+
+# Precipitation: monthly totals as bars
+ggplot(yell_2025, aes(x = month, y = total_precip_in)) +
+  geom_col(fill = "steelblue") +
+  labs(title = "Yellowstone monthly precipitation, 2025", x = NULL, y = "Inches")
+```

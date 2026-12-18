@@ -1,0 +1,113 @@
+---
+title: "rinat_test"
+format: html
+---
+
+```{r setup}
+library(tidyverse)
+library(rinat)
+
+#load the park info from the NPS api pull.
+
+park_info <- read_csv("../park_info.csv")
+
+#Pulling obs from inat takes a long time and errors out if we try to do too many at once. Only pullin national park data makes this easier.
+national_parks <-
+  park_info |>
+  filter(designation == "National Park")
+
+
+```
+
+
+
+```{r}
+
+# this function creates the S W N E Bounds needed for the observation pull used later
+make_bounds <- function(lat, long, radius_km = 25){
+  dif_lat <- radius_km/111
+  dif_long <- radius_km/(111* cos(lat * pi / 180))
+  c(lat - dif_lat, long - dif_long, lat + dif_lat, long + dif_long)
+}
+
+#this uses map2 to create the bounds variable using lat, long, and the make_bounds function from earlier.
+national_parks <- national_parks |>
+  mutate(bounds = map2(latitude, longitude, make_bounds))
+
+
+obs_info <-
+  national_parks |>
+  mutate(findings = map(bounds, function(b){
+    Sys.sleep(4) # need to let the inat api rest, otherwise it gets mad and errors or doesnt grab all the parls
+    tryCatch(get_inat_obs(bounds = b,quality = "research", maxresults = 1000), # sometimes w the really busy parks, its harder to pull more recent data. for that reason, we grab last years. 
+             error = function(e) tryCatch(
+               get_inat_obs(bounds = b, quality = "research", year = year(Sys.Date()) - 1, maxresults = 1000),
+               error = function(e) NULL))
+  }))
+
+obs_info <- 
+  obs_info|>
+  drop_na(findings)
+
+
+#here, we expand the data and grab the pieces that we want to keep.
+pull_details <- function(df, list_var) {
+  df |>
+    mutate(
+      scientific_name = map({{ list_var }}, \(x) x$scientific_name),
+      common_name = map({{ list_var }}, \(x) x$common_name),
+      taxon_name = map({{ list_var }}, \(x) x$iconic_taxon_name),
+      species_guess = map({{ list_var }}, \(x) x$species_guess)
+    )
+}
+
+greater_deets <- pull_details(df = obs_info, list_var = findings)
+
+findingings <- greater_deets$findings
+
+expanded_species <-
+  greater_deets|>
+  unnest(c(scientific_name, common_name, taxon_name, species_guess), keep_empty = TRUE)
+
+species_count_by_park <-
+  expanded_species |>
+    mutate(scientific_name = na_if(scientific_name, "")) |>
+    group_by(fullName) |>
+    count(species_guess) |>
+    arrange(desc(n))
+
+write_csv(species_count_by_park, "../csvs/species_count_by_park.csv")
+write_csv(expanded_species, "../csvs/expanded_species.csv")
+
+species_count_by_park |>
+  count(fullName)
+
+```
+
+## Top species per park with images
+
+```{r species images}
+# one row per observation
+all_obs <- obs_info |>
+  select(fullName, findings) |>
+  mutate(findings = map(findings, \(x) mutate(x, across(everything(), as.character)))) |>
+  unnest(findings)
+
+# top 10 species per park
+top_species <- all_obs |>
+  filter(scientific_name != "") |>
+  count(fullName, scientific_name, common_name) |>
+  group_by(fullName) |>
+  slice_max(n, n = 10)
+
+# one Creative Commons photo per species (blank license = all rights reserved)
+photos <- all_obs |>
+  filter(license != "", image_url != "") |>
+  distinct(fullName, scientific_name, .keep_all = TRUE) |>
+  mutate(citation = str_c("Photo © ", user_login, ", ", license, ", via iNaturalist")) |>
+  select(fullName, scientific_name, image_url, citation, url)
+
+top_species_images <- left_join(top_species, photos, by = c("fullName", "scientific_name"))
+
+write_csv(top_species_images, "../csvs/top_species_images.csv")
+```
