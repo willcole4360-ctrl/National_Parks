@@ -67,14 +67,18 @@ hour<- as.list(parks$operatingHours)
 
 ```{r}
 park_info <- parks |>
-  select(fullName,name, parkCode,states, longitude, latitude,latLong, activities, entranceFees, operatingHours, entrancePasses, url, description, weatherInfo, designation)
+  select(fullName,name, parkCode,states, longitude, latitude,latLong, activities, entranceFees, operatingHours, entrancePasses, url, description, weatherInfo, designation)|>
+  unnest(entranceFees = entranceFees)|>
+  filter(title %in% c("Entrance - Per Person", "Entrance - Private Vehicle"))|>
+  select(!description)|>
+  pivot_wider(names_from = title, values_from = cost)
 
 
 ```
 
 ```{r}
 library(readr)
-write_csv(park_info, "csvs/park_info.csv")
+write_csv(park_info, "park_info.csv")
 ```
 
 
