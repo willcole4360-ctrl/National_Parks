@@ -79,12 +79,18 @@ fee_stuff <- park_info|>
   pivot_wider(names_from = title, values_from = cost)|>
   rename(person_fee = `Entrance - Per Person`,
          vehicle_fee = `Entrance - Private Vehicle`)|>
-  select(parkCode, person_fee, vehicle_fee)
+  select(parkCode, person_fee, vehicle_fee)|>
+  unnest(vehicle_fee)|>
+  unnest(person_fee)|>
+  group_by(parkCode)|>
+  summarise(person_fee = max(person_fee, na.rm = TRUE),
+            vehicle_fee = max(vehicle_fee, na.rm = TRUE))
+  
 ```
 
 ```{r}
 joined <- park_info |>
-  full_join(fee_stuff, by = "parkCode")
+  left_join(fee_stuff, by = "parkCode")
 ```
 
 

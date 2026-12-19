@@ -63,8 +63,13 @@ library(shiny)
 library(leaflet)
 library(tidyverse)
 
+# monthly visitors
+visits <- read_csv("csvs/nps_monthly_visitors.csv") |>
+  pivot_longer(`1`:`12`, names_to = "month", values_to = "recreation_visitors") |>
+  mutate(month = as.integer(month))
+
+# monthly weather
 weather <- read_csv("csvs/nps_monthly_weather.csv")
-activities <- read_csv("csvs/activities.csv")
 
 points <- read_csv("csvs/park_info.csv") |>
   rename(
@@ -79,44 +84,16 @@ details <- read_csv("csvs/top_species_images.csv") |>
   left_join(select(points, fullName, parkCode), by = "fullName")
 ```
 
-```{r}
-# Include an "All" option or leave blank for optional filtering
-inputPanel(selectInput(
-  inputId = "filter",
-  label = "Activity:",
-  choices = c("All", sort(unique(activities$name))),
-  selected = "All"
-))
-```
-
 Column {data-width=600}
 -----------------------------------------------------------------------
 
 ### Map (click a point)
 
 ```{r}
-filtered_data <- reactive({
-  data <- activities
-  # Only filter if the user selects something other than "All"
-  if (input$filter != "All") {
-    data <- data %>% filter(name == input$filter)%>%
-      select(!id)%>%
-      distinct(fullName)%>%
-      right_join(points)
-  }
-  data
-})
-```
-
-
-```{r}
 # Holds the parkCode of the clicked point; NULL until the user clicks
 selected_id <- reactiveVal(NULL)
 
 # Shared reactives (kept here so they don't create an empty tab on the right)
-renderTable({
-  filtered_data()
-})
 
 
 sel_point <- reactive({
@@ -181,12 +158,46 @@ renderUI({
 })
 ```
 
-### Frequently seen species
+### Visitor Data
 
 ```{r}
+# pick one or more years to show
+checkboxGroupInput("visit_years", "Year(s):",
+                   choices = sort(unique(visits$year)),
+                   selected = max(visits$year),
+                   inline = TRUE)
+
+renderPlot({
+  selected_point <- sel_point()
+  park_visits <- filter(visits, unit_code == str_to_upper(selected_point$parkCode), # visitor data uses uppercase codes
+                        year %in% input$visit_years)
+
+  park_visits |>
+    ggplot(aes(x = month, y = recreation_visitors, color = factor(year))) +
+    geom_line() +
+    geom_point() +
+    scale_x_continuous(breaks = 1:12, labels = month.abb) +
+    scale_y_continuous(labels = scales::comma) + #slap a comma on that y axis for prettyness..
+    labs(title = str_c(selected_point$name, " monthly recreation visitors"),
+         x = NULL, y = "Recreation visitors", color = "Year")
+}, height = 350) # fixed height so the x axis isn't cut off below the checkboxes
+
+```
+
+### Common species
+
+```{r}
+# top 10 species per park for each taxon (from pull_inat_data.qmd)
+taxon_details <- read_csv("csvs/top_species_by_taxon.csv")
+
+selectInput("taxon", "Taxon:",
+            choices = c("All", "Plants", "Birds", "Mammals", "Insects", "Reptiles", "Other"))
+
 renderUI({
-  selected_point <- sel_point() #
-  species <- sel_details() #
+  selected_point <- sel_point()
+  species <- filter(taxon_details,
+                    fullName == selected_point$fullName,
+                    taxon == input$taxon)
   tagList(
     p(h3(selected_point$name)),
     map(seq_len(nrow(species)), \(i) tagList( # repeats for each image
@@ -198,11 +209,11 @@ renderUI({
 })
 ```
 
-### weather and percipitation??
+### Weather
 
 ```{r}
 
-renderUI({
+output$weather_info <- renderUI({
   selected_point <- sel_point()
   tagList( 
     p(h3(selected_point$name)),
@@ -210,11 +221,47 @@ renderUI({
   )
 })
 
+# weather for the clicked park and chosen years
+park_weather <- reactive({
+  weather |>
+    filter(park_code == selected_id(), year %in% input$weather_years) |>
+    mutate(month = factor(month.abb[month], levels = month.abb))
+})
 
+output$temp_plot <- renderPlot({
+  ggplot(park_weather(), aes(x = month, group = factor(year), color = factor(year), fill = factor(year))) +
+    geom_ribbon(aes(ymin = avg_low_f, ymax = avg_high_f), color = NA, alpha = 0.2) +
+    geom_line(aes(y = avg_temp_f), linewidth = 1) +
+    labs(title = str_c(sel_point()$name, " monthly temperature"),
+         subtitle = "Line = average; shaded = average low to average high",
+         x = NULL, y = "°F", color = "Year", fill = "Year")
+})
+
+output$precip_plot <- renderPlot({
+  ggplot(park_weather(), aes(x = month, y = total_precip_in, group = factor(year), color = factor(year))) +
+    geom_line() +
+    geom_point() +
+    labs(title = str_c(sel_point()$name, " monthly precipitation"),
+         x = NULL, y = "Inches", color = "Year")
+})
+
+
+# -----------------
+#flexfashboard hates me so i guess we have to be explicit with the plot size otherwiese it decides to hide impt things like the x axis
+div(style = "height: 100%; overflow-y: auto;",
+  uiOutput("weather_info") |> tagAppendAttributes(style = "height: auto !important;"),
+  checkboxGroupInput("weather_years", "Year(s):",
+                     choices = sort(unique(weather$year)),
+                     selected = max(weather$year),
+                     inline = TRUE),
+  plotOutput("temp_plot") |> tagAppendAttributes(style = "height: 350px !important;"),
+  plotOutput("precip_plot") |> tagAppendAttributes(style = "height: 350px !important;")
+)
+# -----------------
 
 ```
 
-Comparing Parks ,{data-icon=ion-ios-settings data-orientation=rows}
+Comparing Parks {data-icon=ion-ios-settings data-orientation=rows}
 ========================================================================
 
 ```{r, include=FALSE}
@@ -252,8 +299,6 @@ inputPanel(
     ))
 
 ```
-
-
 
 
 
@@ -321,21 +366,6 @@ weather|>
 })
 ```
 
-<p style="color: #1967BE; font-size: 1.5em;">**Activities:**</p>
-
-```{r}
-
-
-renderUI({
-  activities_2 <- filter(activities, fullName == input$park_2)
-  
-   tagList(
-    map(seq_len(nrow(activities_2)), \(i) tagList(
-      p(strong(activities$name[i]))
-    ))
-  )
-})
-```
 
 
 
