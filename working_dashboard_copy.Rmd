@@ -180,18 +180,16 @@ renderUI({
 
 ```
 
-Comparing Parks {data-icon=ion-ios-settings}
-=====================================  
+Comparing Parks ,{data-icon=ion-ios-settings data-orientation=rows}
+========================================================================
 
 ```{r, include=FALSE}
 
 library(ggplot2)
 ```
 
-Column {.sidebar}
+Row {data-height=25}
 -----------------------------------------------------------------------
-
-### Controls
 
 ```{r}
 # 1. Create the user input widget
@@ -206,54 +204,54 @@ inputPanel(
     choices = park,
     selected = "Acadia National Park"
    ),
-
   selectInput(
     inputId = "park_2", 
     label = "Choose a second Park:", 
     choices = park,
     selected = "Zion National Park"
     ),
-
   selectInput(
     inputId = "year", 
     label = "Year:", 
     choices = c("2021","2022","2023","2024","2025"),
     selected = "2021"
-    ),
-)
+    ))
+
 ```
-
-
-Row
-----------------------------------------------------
 
 ```{r}
 weather <- read_csv("csvs/nps_monthly_weather.csv")
 activities <- read_csv("csvs/activities.csv")
 ```
 
-### Weather Plot
+
+
+Row
+-----------------------------------------------------------------------
+
+### `r textOutput("dynamic_title_1")`
 
 ```{r}
-# 2. Wrap your plot in renderPlot()
-renderPlot({
-weather|>
-    filter(park_name %in% c(input$park_1, input$park_2))|>
-    filter(year == input$year)|>
-    ggplot(aes(x = as.factor(month), y = avg_temp_f, color = park_name))+
-    geom_point() +
-    geom_smooth(aes(fill = park_name), alpha = 0.3)
+output$dynamic_title_1 <- renderText({
+  paste(input$park_1)
 })
-
 
 ```
 
+<p style="color: #1967BE; font-size: 1.5em;">**Weather:**</p>
 
+```{r}
+renderPlot({
+weather|>
+    filter(park_name == c(input$park_1))|>
+    filter(year == input$year)|>
+    ggplot(aes(x = as.factor(month), y = avg_temp_f))+
+    geom_point() +
+    geom_smooth(aes(fill = park_name), alpha = 0.3)
+})
+```
 
-
-
-### Activities Comparison
-
+<p style="color: #1967BE; font-size: 1.5em;">**Activities:**</p>
 
 ```{r}
 library(plotly)
@@ -262,18 +260,45 @@ renderUI({
   activities_1 <- filter(activities, fullName == input$park_1)
   
    tagList(
-    p(h3(input$park_1)),
     map(seq_len(nrow(activities_1)), \(i) tagList(
       p(strong(activities$name[i]))
     ))
   )
 })
+```
+
+
+### `r textOutput("dynamic_title_2")`
+
+```{r}
+output$dynamic_title_2 <- renderText({
+  paste(input$park_2)
+})
+
+```
+
+<p style="color: #1967BE; font-size: 1.5em;">**Weather:**</p>
+
+```{r}
+renderPlot({
+weather|>
+    filter(park_name == c(input$park_2))|>
+    filter(year == input$year)|>
+    ggplot(aes(x = as.factor(month), y = avg_temp_f))+
+    geom_point() +
+    geom_smooth(aes(fill = park_name), alpha = 0.3)
+})
+```
+
+<p style="color: #1967BE; font-size: 1.5em;">**Activities:**</p>
+
+```{r}
+
 
 renderUI({
   activities_2 <- filter(activities, fullName == input$park_2)
   
    tagList(
-    p(h3(input$park_2)),
     map(seq_len(nrow(activities_2)), \(i) tagList(
       p(strong(activities$name[i]))
     ))
