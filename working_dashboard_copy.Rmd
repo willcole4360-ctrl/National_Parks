@@ -54,13 +54,17 @@ knitr::include_graphics("logo.png")
 
 
 Parks Map and Info {data-icon=ion-android-compass}
-=====================================  
+===================================== 
+
 
 ```{r setup, include=FALSE}
 library(flexdashboard)
 library(shiny)
 library(leaflet)
 library(tidyverse)
+
+weather <- read_csv("csvs/nps_monthly_weather.csv")
+activities <- read_csv("csvs/activities.csv")
 
 points <- read_csv("csvs/park_info.csv") |>
   rename(
@@ -75,16 +79,46 @@ details <- read_csv("csvs/top_species_images.csv") |>
   left_join(select(points, fullName, parkCode), by = "fullName")
 ```
 
+```{r}
+# Include an "All" option or leave blank for optional filtering
+inputPanel(selectInput(
+  inputId = "filter",
+  label = "Activity:",
+  choices = c("All", sort(unique(activities$name))),
+  selected = "All"
+))
+```
+
 Column {data-width=600}
 -----------------------------------------------------------------------
 
 ### Map (click a point)
 
 ```{r}
+filtered_data <- reactive({
+  data <- activities
+  # Only filter if the user selects something other than "All"
+  if (input$filter != "All") {
+    data <- data %>% filter(name == input$filter)%>%
+      select(!id)%>%
+      distinct(fullName)%>%
+      right_join(points)
+  }
+  data
+})
+```
+
+
+```{r}
 # Holds the parkCode of the clicked point; NULL until the user clicks
 selected_id <- reactiveVal(NULL)
 
 # Shared reactives (kept here so they don't create an empty tab on the right)
+renderTable({
+  filtered_data()
+})
+
+
 sel_point <- reactive({
   req(selected_id())
   filter(points, parkCode == selected_id())
@@ -219,10 +253,7 @@ inputPanel(
 
 ```
 
-```{r}
-weather <- read_csv("csvs/nps_monthly_weather.csv")
-activities <- read_csv("csvs/activities.csv")
-```
+
 
 
 
