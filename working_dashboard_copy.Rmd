@@ -15,7 +15,7 @@ About {data-icon=ion-information-circled}
 <p style="color: #1967BE; font-size: 1.5em;">**Welcome**</p>
 
 
-Welcome to The United States National Parks trip planner. Our goal is to make information about The National Parks accessible and easily understandable, specifically for travel plans. 
+Welcome to Cole and Noelle's United States National Parks trip planner! Our goal is to make information about The National Parks accessible and easily understandable, specifically for travel plans. 
 
 
 
@@ -31,17 +31,23 @@ All of the information about this cite and the data used to create it lies in th
 
 **Park Info:**
 
-Information about the parks themselves, lies in the [Parks Map and Info] Page. Each National Park can be found on the map on the left side of the screen. Once a park is chosen, information about the parks, visitor use, species, and weather can be found on the right hand side of the page. The species can be filtered by taxon, and the weather data can be filtered by year. 
+Information about the parks themselves, lies in the [Parks Map and Info] Page. Each National Park can be found on the map on the left side of the screen. Once a park is chosen, information about the parks, visitor use, species, and weather can be found on the right hand side of the page. The species can be filtered by taxon, and the weather and visitor data can be filtered by year. 
 
 **Comparing Parks:**
 
-If you have a query and would like to compare multiple parks by a certain variable, you can use the [Comparing Parks] Page to help answer this. The x-axis can include____ and the y-axis can include___.
+If you have would like to compare multiple parks, or just search for information about a park by name rather than by location, you can use the [Comparing Parks] Page. When you filter for a specific park you can find the weather data and the visitor use data.
 
 
 
 <p style="color: #1967BE; font-size: 1.5em;">**Data Information:**</p>
 
-To gather the data we use, we first collected data from the [National Parks API](https://www.nps.gov/subjects/developer/api-documentation.htm) give us the names of parks, where they are, and what they do. To get broader information such as species data, weather data, and visitation data we pulled from some other sources. Our visitation data was scraped from the [National Parks Service website](https://irmaservices.nps.gov/), and our weather data was scraped from ___, and both of these were joined to our data by the park name. Our species data was collected from the [INaturalist API](https://api.inaturalist.org/v1/docs/), and was joined to our data by location. 
+To gather the data we use, we first collected data from the [National Parks API](https://www.nps.gov/subjects/developer/api-documentation.htm) give us the names of parks, where they are, and what they do. To get broader information such as species data, weather data, and visitation data we pulled from some other sources. 
+
+**Visitor Data:** Our visitation data was scraped from the [National Parks Service website](https://irmaservices.nps.gov/), and was joined to our data by park name.
+
+**Species Data:** Our species data was collected from the [INaturalist API](https://api.inaturalist.org/v1/docs/), and was joined to our data by location. 
+
+**Weather:** Our weather data was collected from the [Open Meteo website](https://open-meteo.com/), and was joined to our data by park code. 
 
 Column
 -----------------------------------------------------------------------
@@ -300,12 +306,18 @@ inputPanel(
 
 ```
 
+<style>
+.scrollable-box .chart-stage {
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+}
+</style>
 
 
 Row
 -----------------------------------------------------------------------
 
-### `r textOutput("dynamic_title_1")`
+### `r textOutput("dynamic_title_1")`{.scrollable-box}
 
 ```{r}
 output$dynamic_title_1 <- renderText({
@@ -317,34 +329,64 @@ output$dynamic_title_1 <- renderText({
 <p style="color: #1967BE; font-size: 1.5em;">**Weather:**</p>
 
 ```{r}
+
+# weather for the clicked park and chosen years
+
+
 renderPlot({
-weather|>
+  weather|>
     filter(park_name == c(input$park_1))|>
     filter(year == input$year)|>
-    ggplot(aes(x = as.factor(month), y = avg_temp_f))+
-    geom_point() +
-    geom_smooth(aes(fill = park_name), alpha = 0.3)
+    mutate(month = factor(month.abb[month], levels = month.abb))|>
+  ggplot( aes(x = month, group = factor(year), color = factor(year), fill = factor(year))) +
+    geom_ribbon(aes(ymin = avg_low_f, ymax = avg_high_f), color = NA, alpha = 0.2) +
+    geom_line(aes(y = avg_temp_f), linewidth = 1) +
+    labs(title = str_c(input$park_1, " monthly temperature"),
+         subtitle = "Line = average; shaded = average low to average high",
+         x = NULL, y = "°F", color = "Year", fill = "Year")
 })
-```
 
-<p style="color: #1967BE; font-size: 1.5em;">**Activities:**</p>
+
+```
 
 ```{r}
-library(plotly)
-
-renderUI({
-  activities_1 <- filter(activities, fullName == input$park_1)
-  
-   tagList(
-    map(seq_len(nrow(activities_1)), \(i) tagList(
-      p(strong(activities$name[i]))
-    ))
-  )
+renderPlot({
+  weather|>
+    filter(park_name == c(input$park_1))|>
+    filter(year == input$year)|>
+    mutate(month = factor(month.abb[month], levels = month.abb))|>
+  ggplot( aes(x = month, y = total_precip_in, group = factor(year), color = factor(year))) +
+    geom_line() +
+    geom_point() +
+    labs(title = str_c(input$park_1, " monthly precipitation"),
+         x = NULL, y = "Inches", color = "Year")
 })
 ```
 
+<p style="color: #1967BE; font-size: 1.5em;">**Visitor Data:**</p>
 
-### `r textOutput("dynamic_title_2")`
+```{r}
+# pick one or more years to show
+
+renderPlot({
+  visits|>
+    mutate(parkCode = str_to_lower(unit_code))|>
+    filter(year %in% input$year)|>
+    right_join(points)|>
+    filter(fullName == input$park_1)|>
+    ggplot(aes(x = month, y = recreation_visitors, color = factor(year))) +
+    geom_line() +
+    geom_point() +
+    scale_x_continuous(breaks = 1:12, labels = month.abb) +
+    scale_y_continuous(labels = scales::comma) + #slap a comma on that y axis for prettyness..
+    labs(title = str_c(input$park_1, " monthly recreation visitors"),
+         x = NULL, y = "Recreation visitors", color = "Year")
+}, height = 350) # fixed height so the x axis isn't cut off below the checkboxes
+
+```
+
+
+### `r textOutput("dynamic_title_2")`{.scrollable-box}
 
 ```{r}
 output$dynamic_title_2 <- renderText({
@@ -353,21 +395,63 @@ output$dynamic_title_2 <- renderText({
 
 ```
 
+
 <p style="color: #1967BE; font-size: 1.5em;">**Weather:**</p>
 
 ```{r}
+
+# weather for the clicked park and chosen years
+
+
 renderPlot({
-weather|>
+  weather|>
     filter(park_name == c(input$park_2))|>
     filter(year == input$year)|>
-    ggplot(aes(x = as.factor(month), y = avg_temp_f))+
+    mutate(month = factor(month.abb[month], levels = month.abb))|>
+  ggplot( aes(x = month, group = factor(year), color = factor(year), fill = factor(year))) +
+    geom_ribbon(aes(ymin = avg_low_f, ymax = avg_high_f), color = NA, alpha = 0.2) +
+    geom_line(aes(y = avg_temp_f), linewidth = 1) +
+    labs(title = str_c(input$park_2, " monthly temperature"),
+         subtitle = "Line = average; shaded = average low to average high",
+         x = NULL, y = "°F", color = "Year", fill = "Year")
+})
+
+
+```
+
+```{r}
+renderPlot({
+  weather|>
+    filter(park_name == c(input$park_2))|>
+    filter(year == input$year)|>
+    mutate(month = factor(month.abb[month], levels = month.abb))|>
+  ggplot( aes(x = month, y = total_precip_in, group = factor(year), color = factor(year))) +
+    geom_line() +
     geom_point() +
-    geom_smooth(aes(fill = park_name), alpha = 0.3)
+    labs(title = str_c(input$park_2, " monthly precipitation"),
+         x = NULL, y = "Inches", color = "Year")
 })
 ```
 
+<p style="color: #1967BE; font-size: 1.5em;">**Visitor Data:**</p>
 
+```{r}
+# pick one or more years to show
 
+renderPlot({
+  visits|>
+    mutate(parkCode = str_to_lower(unit_code))|>
+    filter(year %in% input$year)|>
+    right_join(points)|>
+    filter(fullName == input$park_2)|>
+    ggplot(aes(x = month, y = recreation_visitors, color = factor(year))) +
+    geom_line() +
+    geom_point() +
+    scale_x_continuous(breaks = 1:12, labels = month.abb) +
+    scale_y_continuous(labels = scales::comma) + #slap a comma on that y axis for prettyness..
+    labs(title = str_c(input$park_2, " monthly recreation visitors"),
+         x = NULL, y = "Recreation visitors", color = "Year")
+}, height = 350) # fixed height so the x axis isn't cut off below the checkboxes
 
-
+```
 
