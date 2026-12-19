@@ -93,4 +93,8 @@ library(readr)
 write_csv(joined, "park_info.csv")
 ```
 
+```{r}
+write_csv(activities, "csvs/activities.csv")
+```
+
 

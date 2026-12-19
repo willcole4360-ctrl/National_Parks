@@ -183,6 +183,105 @@ renderUI({
 Comparing Parks {data-icon=ion-ios-settings}
 =====================================  
 
+```{r, include=FALSE}
+
+library(ggplot2)
+```
+
+Column {.sidebar}
+-----------------------------------------------------------------------
+
+### Controls
+
+```{r}
+# 1. Create the user input widget
+
+park <- points$fullName
+
+
+inputPanel(
+  selectInput(
+    inputId = "park_1", 
+    label = "Choose a Park:", 
+    choices = park,
+    selected = "Acadia National Park"
+   ),
+
+  selectInput(
+    inputId = "park_2", 
+    label = "Choose a second Park:", 
+    choices = park,
+    selected = "Zion National Park"
+    ),
+
+  selectInput(
+    inputId = "year", 
+    label = "Year:", 
+    choices = c("2021","2022","2023","2024","2025"),
+    selected = "2021"
+    ),
+)
+```
+
+
+Row
+----------------------------------------------------
+
+```{r}
+weather <- read_csv("csvs/nps_monthly_weather.csv")
+activities <- read_csv("csvs/activities.csv")
+```
+
+### Weather Plot
+
+```{r}
+# 2. Wrap your plot in renderPlot()
+renderPlot({
+weather|>
+    filter(park_name %in% c(input$park_1, input$park_2))|>
+    filter(year == input$year)|>
+    ggplot(aes(x = as.factor(month), y = avg_temp_f, color = park_name))+
+    geom_point() +
+    geom_smooth(aes(fill = park_name), alpha = 0.3)
+})
+
+
+```
+
+
+
+
+
+### Activities Comparison
+
+
+```{r}
+library(plotly)
+
+renderUI({
+  activities_1 <- filter(activities, fullName == input$park_1)
+  
+   tagList(
+    p(h3(input$park_1)),
+    map(seq_len(nrow(activities_1)), \(i) tagList(
+      p(strong(activities$name[i]))
+    ))
+  )
+})
+
+renderUI({
+  activities_2 <- filter(activities, fullName == input$park_2)
+  
+   tagList(
+    p(h3(input$park_2)),
+    map(seq_len(nrow(activities_2)), \(i) tagList(
+      p(strong(activities$name[i]))
+    ))
+  )
+})
+```
+
+
 
 
 
