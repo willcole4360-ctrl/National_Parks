@@ -100,7 +100,7 @@ top_species <- all_obs |>
   group_by(fullName) |>
   slice_max(n, n = 10)
 
-# one Creative Commons photo per species (blank license = all rights reserved)
+# put a pic on the species. makes sure we only use creative commons for copyright...
 photos <- all_obs |>
   filter(license != "", image_url != "") |>
   distinct(fullName, scientific_name, .keep_all = TRUE) |>
@@ -139,4 +139,5 @@ top_species_by_taxon <- top_species |>
   left_join(photos, by = c("fullName", "scientific_name"))
 
 write_csv(top_species_by_taxon, "../csvs/top_species_by_taxon.csv")
+
 ```

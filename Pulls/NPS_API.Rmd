@@ -97,10 +97,15 @@ joined <- park_info |>
 ```{r}
 library(readr)
 write_csv(joined, "park_info.csv")
+
+# park photos, one row per photo (for the Info tab)
+park_images <- parks |>
+  select(parkCode, fullName, images) |>
+  unnest(images) |>
+  mutate(title = stringr::str_remove(title, "^[^A-Za-z]+")) # drops leading numbers and/or symbols like 1_
+write_csv(park_images, "csvs/park_images.csv")
 ```
 
 ```{r}
 write_csv(activities, "csvs/activities.csv")
 ```
-
-
