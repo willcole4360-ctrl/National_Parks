@@ -64,6 +64,14 @@ Column
 knitr::include_graphics("logo.png")
 ```
 
+```{r}
+# GitHub button: opens the repo that builds this site in a new tab
+shiny::a(shiny::icon("github"), " View the code on GitHub",
+         href = "https://github.com/willcole4360-ctrl/National_Parks",
+         target = "_blank",
+         class = "btn btn-primary")
+```
+
 
 Explore Parks {data-icon="ion-map"}
 ===================================== 
