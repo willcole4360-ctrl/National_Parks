@@ -51,3 +51,12 @@ rsconnect/
 
 # Local storage folder
 storage/
+
+.RDataTmp1
+
+.gitignore
+
+Rplots.pdf
+
+National_Parks.Rproj
+
