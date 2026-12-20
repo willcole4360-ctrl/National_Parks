@@ -215,7 +215,7 @@ renderUI({
 
 ```{r}
 
-div( # one block, so flexdashboard doesn't spread the header, checkboxes and plot apart
+div( # one block, so flexdashboard doesn't put needless weird space b/w everything..
 
 #add header
 renderUI({
@@ -244,7 +244,7 @@ renderPlot({
          x = NULL, y = "Recreation visitors", color = "Year")
 }, height = 350) # fixed height so the x axis isn't cut off below the checkboxes
 
-) # end div
+) # 
 
 ```
 
@@ -255,17 +255,12 @@ renderPlot({
 
 taxon_details <- read_csv("csvs/top_species_by_taxon.csv")
 
-div( # one block, so flexdashboard doesn't spread the header, dropdown and species apart
-
 #add header
-renderUI({
+output$species_header <- renderUI({
   h3(strong(sel_point()$name))
-  }),
+})
 
-selectInput("taxon", "Taxon:",
-            choices = c("All", "Plants", "Birds", "Mammals", "Insects", "Reptiles", "Other")),
-
-renderUI({
+output$species_list <- renderUI({
   selected_point <- sel_point()
   species <- filter(taxon_details,
                     fullName == selected_point$fullName,
@@ -279,7 +274,13 @@ renderUI({
   )
 })
 
-) # end div
+# we create one block that scrolls. If we dont do this, it cuts off the full list. same concept as weather tab
+div(style = "height: 100%; overflow-y: auto;",
+  uiOutput("species_header") |> tagAppendAttributes(style = "height: auto !important;"),
+  selectInput("taxon", "Taxon:",
+              choices = c("All", "Plants", "Birds", "Mammals", "Insects", "Reptiles", "Other")),
+  uiOutput("species_list") |> tagAppendAttributes(style = "height: auto !important;")
+) 
 ```
 
 ### Weather
