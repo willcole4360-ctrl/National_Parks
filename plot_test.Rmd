@@ -1,0 +1,20 @@
+---
+title: "Plot test"
+output: flexdashboard::flex_dashboard
+runtime: shiny
+---
+
+Column
+-----------------------------------------------------------------------
+
+### Plain plot, no theme
+
+```{r}
+# test file: if this tab also disconnects, the problem is the server, not our dashboard
+library(ggplot2)
+
+renderPlot({
+  ggplot(mtcars, aes(x = wt, y = mpg)) +
+    geom_point()
+})
+```

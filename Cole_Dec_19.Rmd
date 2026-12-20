@@ -1,9 +1,16 @@
 ---
-title: "Park Explorations"
+title: "Park Explorer"
 output:
   flexdashboard::flex_dashboard:
     orientation: columns
     vertical_layout: fill
+    theme:                  # earthy NPS look (bslib settings, no CSS)
+      version: 4
+      bg: "linen"           # light cream background
+      fg: "saddlebrown"     # brown text
+      primary: "steelblue"  # blue for links and buttons
+      navbar-bg: "darkolivegreen"  # green navbar
+      headings-color: "darkolivegreen"
 runtime: shiny
 ---
 
@@ -12,7 +19,7 @@ About {data-icon=ion-information-circled}
 =====================================  
 
 
-<p style="color: #1967BE; font-size: 1.5em;">**Welcome**</p>
+<p style="color: darkolivegreen; font-size: 1.5em;">**Explore Parks:**</p>
 
 
 Welcome to Cole and Noelle's United States National Parks trip planner! Our goal is to make information about The National Parks accessible and easily understandable, specifically for travel plans. 
@@ -23,11 +30,10 @@ Welcome to Cole and Noelle's United States National Parks trip planner! Our goal
 Column {data-width=700}
 -----------------------------------------------------------------------
 
-<p style="color: #1967BE; font-size: 1.5em;">**Site Navigation:**</p>
 
-**Parks Map:**
 
-On our site, users can easily access available data for National Parks in the United States. For each National Park in the USA, this Flexdashboard displays park overview information from the [National Parks Service API](https://www.nps.gov/subjects/developer/api-documentation.htm), monthly visitor data over from the [National Parks Service website](https://irmaservices.nps.gov/), average monthly weather information from [Open Meteo website](https://open-meteo.com/), and commonly seen species from the INaturalist API.
+
+On our site, users can easily access available data for National Parks in the United States. For each National Park in the USA, this Flexdashboard displays park overview information from the [National Parks Service API](https://www.nps.gov/subjects/developer/api-documentation.htm), monthly visitor data over from the [National Parks Service website](https://irmaservices.nps.gov/), monthly weather information from [Open Meteo website](https://open-meteo.com/), and commonly seen species from the INaturalist API.
 
 
 ***Overview***
@@ -42,17 +48,12 @@ To obtain relevant weather information, we enter the latitude and longitude of e
 ***species***
 Using the latitude and longitude of each National Park, we pull a snapshot of frequently seen species from the [INaturalist API.](https://api.inaturalist.org/v1/docs/) Using image urls, citation information, and species, we display a list of the top 10 most frequently seen species from a selection of taxon groups: Plants, birds, mammals, insects, reptiles, and other.
 
-**Park Info:**
+<p style="color: darkolivegreen; font-size: 1.5em;">**Compare Parks:**</p>
 
-Information about the parks themselves, lies in the [Parks Map and Info] Page. Each National Park can be found on the map on the left side of the screen. Once a park is chosen, information about the parks, visitor use, species, and weather can be found on the right hand side of the page. The species can be filtered by taxon, and the weather and visitor data can be filtered by year. 
-
-**Comparing Parks:**
-
-If you have would like to compare multiple parks, or just search for information about a park by name rather than by location, you can use the [Comparing Parks] Page. When you filter for a specific park you can find the weather data and the visitor use data.
+If you would like to compare multiple parks, or just search for information about a park by name rather than by location, you can use the Comparing Parks page. When you select two parks, you can directly compare the weather and visitor use data.
 
 
 
-<p style="color: #1967BE; font-size: 1.5em;">**Data Information:**</p>
 
 Column
 -----------------------------------------------------------------------
@@ -64,7 +65,7 @@ knitr::include_graphics("logo.png")
 ```
 
 
-Parks Map and Info {data-icon=ion-android-compass}
+Explore Parks {data-icon="ion-map"}
 ===================================== 
 
 
@@ -73,6 +74,8 @@ library(flexdashboard)
 library(shiny)
 library(leaflet)
 library(tidyverse)
+# the server crashes when the plots are drawn. This fix was used by others 
+if (Sys.info()[["sysname"]] == "Linux") options(shiny.useragg = FALSE, bitmapType = "cairo") # only on the Linux server, the Mac keeps its normal plots
 
 # monthly visitors
 visits <- read_csv("csvs/nps_monthly_visitors.csv") |>
@@ -93,19 +96,38 @@ points <- read_csv("csvs/park_info.csv") |>
 # add parkCode so sel_details() can filter by the clicked park
 details <- read_csv("csvs/top_species_images.csv") |>
   left_join(select(points, fullName, parkCode), by = "fullName")
+
+#Set colors for our NPS theme
+nps_colors <- c("2021" = "steelblue", "2022" = "darkolivegreen", "2023" = "saddlebrown",
+                "2024" = "goldenrod", "2025" = "chocolate") # each year always gets the same color
+
+theme_nps <- function() {
+  theme_minimal(base_size = 13) +
+    theme(
+      plot.background = element_rect(fill = "linen", color = NA), # match the page
+      text            = element_text(color = nps_colors[3]),       # saddlebrown
+      plot.title      = element_text(color = nps_colors[2], face = "bold") # darkolivegreen
+    )
+}
+
+#send colors to ggplot
+theme_set(theme_nps())
+options(ggplot2.discrete.colour = nps_colors,
+        ggplot2.discrete.fill = nps_colors)
 ```
 
 Column {data-width=600}
 -----------------------------------------------------------------------
 
-### Map (click a point)
+### Click a park to explore:
 
 ```{r}
-# Holds the parkCode of the clicked point; NULL until the user clicks
-selected_id <- reactiveVal(NULL)
+# Holds the parkCode of the clicked point, default is voyageurs
 
-# Shared reactives (kept here so they don't create an empty tab on the right)
+selected_id <- reactiveVal("voya") 
 
+
+# reactives 
 
 sel_point <- reactive({
   req(selected_id())
@@ -184,11 +206,19 @@ renderUI({
 ### Visitor Data
 
 ```{r}
+
+div( # one block, so flexdashboard doesn't spread the header, checkboxes and plot apart
+
+#add header
+renderUI({
+  h3(strong(sel_point()$name))
+  }),
+
 # pick one or more years to show
 checkboxGroupInput("visit_years", "Year(s):",
                    choices = sort(unique(visits$year)),
                    selected = max(visits$year),
-                   inline = TRUE)
+                   inline = TRUE),
 
 renderPlot({
   selected_point <- sel_point()
@@ -201,20 +231,31 @@ renderPlot({
     geom_point() +
     scale_x_continuous(breaks = 1:12, labels = month.abb) +
     scale_y_continuous(labels = scales::comma) + #slap a comma on that y axis for prettyness..
+    scale_color_manual(values = nps_colors) + # lock each year to its color
     labs(title = str_c(selected_point$name, " monthly recreation visitors"),
          x = NULL, y = "Recreation visitors", color = "Year")
 }, height = 350) # fixed height so the x axis isn't cut off below the checkboxes
+
+) # end div
 
 ```
 
 ### Common species
 
 ```{r}
-# top 10 species per park for each taxon (from pull_inat_data.qmd)
+# iNat top species per park (from pull_inat_data.qmd)
+
 taxon_details <- read_csv("csvs/top_species_by_taxon.csv")
 
+div( # one block, so flexdashboard doesn't spread the header, dropdown and species apart
+
+#add header
+renderUI({
+  h3(strong(sel_point()$name))
+  }),
+
 selectInput("taxon", "Taxon:",
-            choices = c("All", "Plants", "Birds", "Mammals", "Insects", "Reptiles", "Other"))
+            choices = c("All", "Plants", "Birds", "Mammals", "Insects", "Reptiles", "Other")),
 
 renderUI({
   selected_point <- sel_point()
@@ -222,24 +263,27 @@ renderUI({
                     fullName == selected_point$fullName,
                     taxon == input$taxon)
   tagList(
-    p(h3(selected_point$name)),
-    map(seq_len(nrow(species)), \(i) tagList( # repeats for each image
+    map(seq_len(nrow(species)), \(i) tagList( # repeats for each image for the park
       img(src = species$image_url[i], width = 200),
       p(strong(species$common_name[i]), str_c(" - ", species$n[i], " observations")),
       p(species$citation[i])
     ))
   )
 })
+
+) # end div
 ```
 
 ### Weather
 
 ```{r}
 
+#add header
+
 output$weather_info <- renderUI({
   selected_point <- sel_point()
   tagList( 
-    p(h3(selected_point$name)),
+    h3(strong(selected_point$name)),
     p(strong("Weather Info: "), selected_point$weatherInfo)
   )
 })
@@ -255,6 +299,8 @@ output$temp_plot <- renderPlot({
   ggplot(park_weather(), aes(x = month, group = factor(year), color = factor(year), fill = factor(year))) +
     geom_ribbon(aes(ymin = avg_low_f, ymax = avg_high_f), color = NA, alpha = 0.2) +
     geom_line(aes(y = avg_temp_f), linewidth = 1) +
+    scale_color_manual(values = nps_colors) +  # lock each year to its color
+    scale_fill_manual(values = nps_colors) +
     labs(title = str_c(sel_point()$name, " monthly temperature"),
          subtitle = "Line = average; shaded = average low to average high",
          x = NULL, y = "°F", color = "Year", fill = "Year")
@@ -264,6 +310,7 @@ output$precip_plot <- renderPlot({
   ggplot(park_weather(), aes(x = month, y = total_precip_in, group = factor(year), color = factor(year))) +
     geom_line() +
     geom_point() +
+    scale_color_manual(values = nps_colors) +
     labs(title = str_c(sel_point()$name, " monthly precipitation"),
          x = NULL, y = "Inches", color = "Year")
 })
@@ -284,7 +331,7 @@ div(style = "height: 100%; overflow-y: auto;",
 
 ```
 
-Comparing Parks {data-icon=ion-ios-settings data-orientation=rows}
+Compare Parks {data-icon="fa-balance-scale"}
 ========================================================================
 
 ```{r, include=FALSE}
@@ -292,7 +339,7 @@ Comparing Parks {data-icon=ion-ios-settings data-orientation=rows}
 library(ggplot2)
 ```
 
-Row {data-height=25}
+Inputs {.sidebar}
 -----------------------------------------------------------------------
 
 ```{r}
@@ -314,36 +361,20 @@ inputPanel(
     choices = park,
     selected = "Zion National Park"
     ),
-  selectInput(
-    inputId = "year", 
-    label = "Year:", 
-    choices = c("2021","2022","2023","2024","2025"),
-    selected = "2021"
+  checkboxGroupInput( # pick one or more years, like on Explore Parks
+    inputId = "year",
+    label = "Year(s):",
+    choices = sort(unique(weather$year)),
+    selected = max(weather$year),
+    inline = TRUE
     ))
 
 ```
 
-<style>
-.scrollable-box .chart-stage {
-  overflow-y: auto !important;
-  overflow-x: auto !important;
-}
-</style>
-
-
-Row
+Column {.tabset}
 -----------------------------------------------------------------------
 
-### `r textOutput("dynamic_title_1")`{.scrollable-box}
-
-```{r}
-output$dynamic_title_1 <- renderText({
-  paste(input$park_1)
-})
-
-```
-
-<p style="color: #1967BE; font-size: 1.5em;">**Weather:**</p>
+### Temperature
 
 ```{r}
 
@@ -353,11 +384,13 @@ output$dynamic_title_1 <- renderText({
 renderPlot({
   weather|>
     filter(park_name == c(input$park_1))|>
-    filter(year == input$year)|>
+    filter(year %in% input$year)|>
     mutate(month = factor(month.abb[month], levels = month.abb))|>
   ggplot( aes(x = month, group = factor(year), color = factor(year), fill = factor(year))) +
     geom_ribbon(aes(ymin = avg_low_f, ymax = avg_high_f), color = NA, alpha = 0.2) +
     geom_line(aes(y = avg_temp_f), linewidth = 1) +
+    scale_color_manual(values = nps_colors) + # lock each year to its color
+    scale_fill_manual(values = nps_colors) +
     labs(title = str_c(input$park_1, " monthly temperature"),
          subtitle = "Line = average; shaded = average low to average high",
          x = NULL, y = "°F", color = "Year", fill = "Year")
@@ -366,21 +399,24 @@ renderPlot({
 
 ```
 
+### Precipitation
+
 ```{r}
 renderPlot({
   weather|>
     filter(park_name == c(input$park_1))|>
-    filter(year == input$year)|>
+    filter(year %in% input$year)|>
     mutate(month = factor(month.abb[month], levels = month.abb))|>
   ggplot( aes(x = month, y = total_precip_in, group = factor(year), color = factor(year))) +
     geom_line() +
     geom_point() +
+    scale_color_manual(values = nps_colors) + # lock each year to its color
     labs(title = str_c(input$park_1, " monthly precipitation"),
          x = NULL, y = "Inches", color = "Year")
 })
 ```
 
-<p style="color: #1967BE; font-size: 1.5em;">**Visitor Data:**</p>
+### Visitors
 
 ```{r}
 # pick one or more years to show
@@ -396,6 +432,7 @@ renderPlot({
     geom_point() +
     scale_x_continuous(breaks = 1:12, labels = month.abb) +
     scale_y_continuous(labels = scales::comma) + #slap a comma on that y axis for prettyness..
+    scale_color_manual(values = nps_colors) + # lock each year to its color
     labs(title = str_c(input$park_1, " monthly recreation visitors"),
          x = NULL, y = "Recreation visitors", color = "Year")
 }, height = 350) # fixed height so the x axis isn't cut off below the checkboxes
@@ -403,17 +440,10 @@ renderPlot({
 ```
 
 
-### `r textOutput("dynamic_title_2")`{.scrollable-box}
+Column {.tabset}
+-----------------------------------------------------------------------
 
-```{r}
-output$dynamic_title_2 <- renderText({
-  paste(input$park_2)
-})
-
-```
-
-
-<p style="color: #1967BE; font-size: 1.5em;">**Weather:**</p>
+### Temperature
 
 ```{r}
 
@@ -423,11 +453,13 @@ output$dynamic_title_2 <- renderText({
 renderPlot({
   weather|>
     filter(park_name == c(input$park_2))|>
-    filter(year == input$year)|>
+    filter(year %in% input$year)|>
     mutate(month = factor(month.abb[month], levels = month.abb))|>
   ggplot( aes(x = month, group = factor(year), color = factor(year), fill = factor(year))) +
     geom_ribbon(aes(ymin = avg_low_f, ymax = avg_high_f), color = NA, alpha = 0.2) +
     geom_line(aes(y = avg_temp_f), linewidth = 1) +
+    scale_color_manual(values = nps_colors) + # lock each year to its color
+    scale_fill_manual(values = nps_colors) +
     labs(title = str_c(input$park_2, " monthly temperature"),
          subtitle = "Line = average; shaded = average low to average high",
          x = NULL, y = "°F", color = "Year", fill = "Year")
@@ -436,21 +468,24 @@ renderPlot({
 
 ```
 
+### Precipitation
+
 ```{r}
 renderPlot({
   weather|>
     filter(park_name == c(input$park_2))|>
-    filter(year == input$year)|>
+    filter(year %in% input$year)|>
     mutate(month = factor(month.abb[month], levels = month.abb))|>
   ggplot( aes(x = month, y = total_precip_in, group = factor(year), color = factor(year))) +
     geom_line() +
     geom_point() +
+    scale_color_manual(values = nps_colors) + # lock each year to its color
     labs(title = str_c(input$park_2, " monthly precipitation"),
          x = NULL, y = "Inches", color = "Year")
 })
 ```
 
-<p style="color: #1967BE; font-size: 1.5em;">**Visitor Data:**</p>
+### Visitors
 
 ```{r}
 # pick one or more years to show
@@ -466,6 +501,7 @@ renderPlot({
     geom_point() +
     scale_x_continuous(breaks = 1:12, labels = month.abb) +
     scale_y_continuous(labels = scales::comma) + #slap a comma on that y axis for prettyness..
+    scale_color_manual(values = nps_colors) + # lock each year to its color
     labs(title = str_c(input$park_2, " monthly recreation visitors"),
          x = NULL, y = "Recreation visitors", color = "Year")
 }, height = 350) # fixed height so the x axis isn't cut off below the checkboxes
