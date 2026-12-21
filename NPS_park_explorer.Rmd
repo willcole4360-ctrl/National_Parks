@@ -31,25 +31,29 @@ Column {data-width=700}
 -----------------------------------------------------------------------
 
 
-On our site, users can easily access available data for National Parks in the United States. For each National Park in the USA, this Flexdashboard displays park overview information from the [National Parks Service API](https://www.nps.gov/subjects/developer/api-documentation.htm), monthly visitor data over from the [National Parks Service website](https://irmaservices.nps.gov/), monthly weather information from [Open Meteo website](https://open-meteo.com/), and commonly seen species from the [INaturalist API.](https://api.inaturalist.org/v1/docs/).
+On our site, users can easily access available data for National Parks in the United States. For each National Park in the USA, this Flexdashboard displays park overview information from the [National Parks Service API](https://www.nps.gov/subjects/developer/api-documentation.htm), monthly visitor data from the [National Parks Service website](https://irmaservices.nps.gov/), monthly weather information from [Open Meteo website](https://open-meteo.com/), and commonly seen species from the [INaturalist API.](https://api.inaturalist.org/v1/docs/).
 
 ***Overview***
-To build the bones of our dashboard, we first collected data from the [National Parks API.](https://www.nps.gov/subjects/developer/api-documentation.htm) This gave us  each each parks identifying information like latitude, longitude, and name. It also provided descriptive information like designation, a blurb anout the park, and images of the park. Using data from the NPS API, we built the Overview tab.
+To build the bones of our dashboard, we first collected data from the [National Parks API.](https://www.nps.gov/subjects/developer/api-documentation.htm) This gave us each park's identifying information like latitude, longitude, and name. It also provided descriptive information like designation, a blurb anout the park, and images of the park. Using data from the NPS API, we built the Overview tab.
 
-***visitor***
-To display visitation data from the past 5 years, we scrape data from the [Integrated Resource Management Applications (IRMA) Portal.](https://irma.nps.gov/Stats/SSRSReports/National%20Reports/Query%20Builder%20for%20Public%20Use%20Statistics%20(1979%20-%20Last%20Calendar%20Year)) Using a unique park identifying code, we can join this data to the identifying information from the NPS API and display a selected park's visitors by month.
+***Visitor Data***
+To display visitation data from the past 5 years, we scrape data from the [Integrated Resource Management Applications (IRMA) Portal.](https://irma.nps.gov/Stats/SSRSReports/National%20Reports/Query%20Builder%20for%20Public%20Use%20Statistics%20(1979%20-%20Last%20Calendar%20Year)) Using a unique park identifying code, we join this data to the identifying information from the NPS API and display a selected park's visitors by month.
 
-***weather***
-To obtain relevant weather information, we enter the latitude and longitude of each national park into the [Open Meteo website](https://open-meteo.com/) and pull monthly temperature and precipitation data for the past 5 years. Graphs for this data are available on our Weather tab.
-
-***species***
+***Common Species***
 Using the latitude and longitude of each National Park, we pull a snapshot of frequently seen species from the [INaturalist API.](https://api.inaturalist.org/v1/docs/) Using image urls, citation information, and species, we display a list of the top 10 most frequently seen species from a selection of taxon groups: Plants, birds, mammals, insects, reptiles, and other.
+
+***Weather***
+To obtain relevant weather information, we enter the latitude and longitude of each national park into the [Open Meteo website](https://open-meteo.com/) and pull monthly temperature and precipitation data for the past 5 years. Graphs for this data are available on our Weather tab.
 
 <p style="color: darkolivegreen; font-size: 1.5em;">**Compare Parks:**</p>
 
 If you would like to compare multiple parks, or just search for information about a park by name rather than by location, you can use the Comparing Parks page. When you select two parks, you can directly compare the weather and visitor use data.
 
+<p style="color: darkolivegreen; font-size: 1.5em;">**Findings:**</p>
 
+Some constraints on this site are the use of publicly sourced data. Because of this, if data is to be updated, sources like the U.S. Government must continue to update them. Additionally, because we use pictures from user posts on iNaturalist, we may need to exercise caution with the quality of pictures displayed.
+
+An interesting expansion of this application would be to allow the NPS API to cover all of their 475 sites managed. Because the iNaturalist, weather, and visitor data pulls all run on joins to latitude/longitude or park code, all or most of the functionality for this national parks site should carry over to all of the additional sites entered. This however would require excess space and memory and would increase the code run time significantly.
 
 
 Column
