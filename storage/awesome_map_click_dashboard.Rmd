@@ -1,0 +1,218 @@
+---
+title: "Park Explorations"
+output:
+  flexdashboard::flex_dashboard:
+    orientation: columns
+    vertical_layout: fill
+runtime: shiny
+---
+
+<!-- [formatting tool for flexdashboard](https://rstudio.github.io/flexdashboard/articles/using.html) -->
+
+
+
+```{r setup, include=FALSE}
+library(flexdashboard)
+library(shiny)
+library(leaflet)
+library(tidyverse)
+
+# park info
+points <- read_csv("csvs/park_info.csv") |>
+  rename(
+    lat = latitude,
+    lng = longitude
+  ) |>
+  filter(designation == "National Park")
+
+# top 10 species
+details <- read_csv("csvs/top_species_images.csv") |>
+  left_join(select(points, fullName, parkCode), by = "fullName")
+
+# monthly visitors
+visits <- read_csv("csvs/nps_monthly_visitors.csv") |>
+  pivot_longer(`1`:`12`, names_to = "month", values_to = "recreation_visitors") |>
+  mutate(month = as.integer(month))
+
+# monthly weather
+weather <- read_csv("csvs/nps_monthly_weather.csv")
+```
+
+Column {data-width=600}
+-----------------------------------------------------------------------
+
+### Map (click a point)
+
+```{r}
+# Holds parkCode of clicked point
+selected_id <- reactiveVal(NULL)
+
+# selected point
+sel_point <- reactive({
+  req(selected_id())
+  filter(points, parkCode == selected_id())
+})
+
+sel_details <- reactive({
+  req(selected_id())
+  filter(details, parkCode == selected_id())
+})
+
+labels <- str_c("<strong>", points$name, "</strong>") |>
+  lapply(htmltools::HTML)
+
+output$map <- renderLeaflet({ # is output for map and input for tabs.. pretty pretty pretty good
+  leaflet(points) |>
+    setView(-96, 37.8, 4) |>
+    addTiles() |>
+    addCircleMarkers( # this adds clickable buttons. it is stored as input$map_marker_click$id
+      lng = ~lng, lat = ~lat,
+      layerId = ~parkCode, 
+      radius = 8,
+      fillColor = "#2c7fb8",
+      weight = 2,
+      opacity = 1,
+      color = "white",
+      dashArray = "3",
+      fillOpacity = 0.7,
+      label = labels,
+      labelOptions = labelOptions(
+        style = list("font-weight" = "normal", padding = "3px 8px"),
+        textsize = "15px",
+        direction = "auto"))
+})
+
+observeEvent(input$map_marker_click, { # when a new map_marker_click is updated by the user, an event is triggierd.
+  selected_id(input$map_marker_click$id) #sets the clicked park as the new selected_id, setting off our other reaction items and updating the tabs on the right. leaflet calls it $id
+})
+
+
+
+leafletOutput("map", height = "100%")
+```
+
+Column {data-width=400 .tabset}
+-----------------------------------------------------------------------
+
+### Info
+
+```{r}
+
+renderUI({
+  selected_point <- sel_point() #establish the selected point.
+  tagList( 
+    p(h3(selected_point$name)),
+    p(strong("Designation: "), selected_point$designation), # strong bolds the label
+    p(strong("State(s): "), selected_point$states),
+    p(strong("Coordinates: "), str_c(selected_point$lat, ", ", selected_point$lng)),
+    p(selected_point$description1)
+  )
+})
+```
+
+### Visitor Use Statistics
+
+```{r}
+# pick one or more years to show
+checkboxGroupInput("visit_years", "Year(s):",
+                   choices = sort(unique(visits$year)),
+                   selected = max(visits$year),
+                   inline = TRUE)
+
+renderPlot({
+  selected_point <- sel_point()
+  park_visits <- filter(visits, unit_code == str_to_upper(selected_point$parkCode), # visitor data uses uppercase codes
+                        year %in% input$visit_years)
+
+  park_visits |>
+    ggplot(aes(x = month, y = recreation_visitors, color = factor(year))) +
+    geom_line() +
+    geom_point() +
+    scale_x_continuous(breaks = 1:12, labels = month.abb) +
+    scale_y_continuous(labels = scales::comma) + #slap a comma on that y axis for prettyness..
+    labs(title = str_c(selected_point$name, " monthly recreation visitors"),
+         x = NULL, y = "Recreation visitors", color = "Year")
+}, height = 350) # fixed height so the x axis isn't cut off below the checkboxes
+
+```
+
+
+
+### Frequently Seen Species
+
+```{r}
+# top 10 species per park for each taxon (from pull_inat_data.qmd)
+taxon_details <- read_csv("csvs/top_species_by_taxon.csv")
+
+selectInput("taxon", "Taxon:",
+            choices = c("All", "Plants", "Birds", "Mammals", "Insects", "Reptiles", "Other"))
+
+renderUI({
+  selected_point <- sel_point()
+  species <- filter(taxon_details,
+                    fullName == selected_point$fullName,
+                    taxon == input$taxon)
+  tagList(
+    p(h3(selected_point$name)),
+    map(seq_len(nrow(species)), \(i) tagList( # repeats for each image
+      img(src = species$image_url[i], width = 200),
+      p(strong(species$common_name[i]), str_c(" - ", species$n[i], " observations")),
+      p(species$citation[i])
+    ))
+  )
+})
+```
+
+### weather and percipitation??
+
+```{r}
+
+output$weather_info <- renderUI({
+  selected_point <- sel_point()
+  tagList( 
+    p(h3(selected_point$name)),
+    p(strong("Weather Info: "), selected_point$weatherInfo)
+  )
+})
+
+# weather for the clicked park and chosen years
+park_weather <- reactive({
+  weather |>
+    filter(park_code == selected_id(), year %in% input$weather_years) |>
+    mutate(month = factor(month.abb[month], levels = month.abb))
+})
+
+output$temp_plot <- renderPlot({
+  ggplot(park_weather(), aes(x = month, group = factor(year), color = factor(year), fill = factor(year))) +
+    geom_ribbon(aes(ymin = avg_low_f, ymax = avg_high_f), color = NA, alpha = 0.2) +
+    geom_line(aes(y = avg_temp_f), linewidth = 1) +
+    labs(title = str_c(sel_point()$name, " monthly temperature"),
+         subtitle = "Line = average; shaded = average low to average high",
+         x = NULL, y = "°F", color = "Year", fill = "Year")
+})
+
+output$precip_plot <- renderPlot({
+  ggplot(park_weather(), aes(x = month, y = total_precip_in, group = factor(year), color = factor(year))) +
+    geom_line() +
+    geom_point() +
+    labs(title = str_c(sel_point()$name, " monthly precipitation"),
+         x = NULL, y = "Inches", color = "Year")
+})
+
+
+# -----------------
+#flexfashboard hates me so i guess we have to be explicit with the plot size otherwiese it decides to hide impt things like the x axis
+div(style = "height: 100%; overflow-y: auto;",
+  uiOutput("weather_info") |> tagAppendAttributes(style = "height: auto !important;"),
+  checkboxGroupInput("weather_years", "Year(s):",
+                     choices = sort(unique(weather$year)),
+                     selected = max(weather$year),
+                     inline = TRUE),
+  plotOutput("temp_plot") |> tagAppendAttributes(style = "height: 350px !important;"),
+  plotOutput("precip_plot") |> tagAppendAttributes(style = "height: 350px !important;")
+)
+# -----------------
+
+
+
+```

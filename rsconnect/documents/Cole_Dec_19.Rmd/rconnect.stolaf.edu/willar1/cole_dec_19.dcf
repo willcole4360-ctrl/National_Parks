@@ -1,0 +1,14 @@
+name: cole_dec_19
+title: Cole_Dec_19
+username: willar1
+account: willar1
+server: rconnect.stolaf.edu
+hostUrl: https://rconnect.stolaf.edu/__api__
+appId: 1618
+appGuid: 6bce235d-6076-4edd-8c78-4f6e83243685
+bundleId: 5012
+url: https://rconnect.stolaf.edu/content/6bce235d-6076-4edd-8c78-4f6e83243685/
+version: 1
+asMultiple: TRUE
+asStatic: FALSE
+ignoredFiles: awesome_map_click_dashboard.Rmd|plot_test.Rmd|working_dashboard_copy.Rmd
