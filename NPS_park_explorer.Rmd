@@ -41,7 +41,6 @@ To display visitation data from the past 5 years, we scrape data from the [Integ
 
 ***Common Species***
 Using the latitude and longitude of each National Park, we pull a snapshot of frequently seen species from the [INaturalist API.](https://api.inaturalist.org/v1/docs/) Using image urls, citation information, and species, we display a list of the top 10 most frequently seen species from a selection of taxon groups: Plants, birds, mammals, insects, reptiles, and other.
-f99e74a7dada412fe86ccbfc90046b597a491ba7
 
 ***Weather***
 To obtain relevant weather information, we enter the latitude and longitude of each national park into the [Open Meteo website](https://open-meteo.com/) and pull monthly temperature and precipitation data for the past 5 years. Graphs for this data are available on our Weather tab.
