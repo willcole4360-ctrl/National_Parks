@@ -14,8 +14,10 @@ library(janitor)
 
 ```{r pull park data}
 # grab info made by nps api in park_info.csv
-national_parks <- read_csv("../park_info.csv") |>
-  filter(designation == "National Park") |>
+national_parks <- read_csv("../csvs/park_info.csv") |>
+  filter(designation %in% c("National Park", "National Park & Preserve",
+                            "National Parks", "National and State Parks") |
+           parkCode == "npsa") |>
   select(park_code = parkCode, 
          park_name = fullName, 
          latitude, 
@@ -39,7 +41,7 @@ url1 <- str_c("https://archive-api.open-meteo.com/v1/archive",
 one_park <- GET(url1)
 
 details <- fromJSON(content(one_park, as = "text"))
-str(details$daily)   # one vector per weather variable, one value per day
+str(details$daily)  
 ```
 
 functionize the one park bit

@@ -9,12 +9,15 @@ library(rinat)
 
 #load the park info from the NPS api pull.
 
-park_info <- read_csv("../park_info.csv")
+park_info <- read_csv("../csvs/park_info.csv")
 
 #Pulling obs from inat takes a long time and errors out if we try to do too many at once. Only pullin national park data makes this easier.
+
 national_parks <-
   park_info |>
-  filter(designation == "National Park")
+  filter(designation %in% c("National Park", "National Park & Preserve",
+                            "National Parks", "National and State Parks") |
+           parkCode == "npsa")
 
 
 ```

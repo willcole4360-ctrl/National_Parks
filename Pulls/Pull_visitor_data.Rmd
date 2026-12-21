@@ -9,9 +9,11 @@ library(httr)
 library(jsonlite)
 library(janitor)
 
-# grab parks from list
-national_parks <- read_csv("../park_info.csv") |>
-  filter(designation == "National Park") |>
+
+national_parks <- read_csv("../csvs/park_info.csv") |>
+  filter(designation %in% c("National Park", "National Park & Preserve",
+                            "National Parks", "National and State Parks") |
+           parkCode == "npsa") |>
   select(park_code = parkCode, 
          park_name = fullName)
 
@@ -22,6 +24,9 @@ national_parks <- read_csv("../park_info.csv") |>
 
 # visitation data site uses uppercase
 unit_codes <- str_to_upper(national_parks$park_code)
+
+# the NPS API lists Sequoia & Kings Canyon as one park (SEKI), but the visitation site counts them separately
+unit_codes <- c(setdiff(unit_codes, "SEKI"), "SEQU", "KICA")
 
 # establish range
 end_year   <- year(Sys.Date()) - 1
@@ -37,6 +42,14 @@ response <- GET(url, add_headers(Accept = "application/json"))
 
 visits <- fromJSON(content(response, as = "text")) |>
   clean_names() # from janitor
+
+# add Sequoia and Kings Canyon together as SEKI so they match park_info
+visits <- visits |>
+  mutate(unit_name = if_else(unit_code %in% c("SEQU", "KICA"), "Sequoia & Kings Canyon NP", unit_name),
+         unit_code = if_else(unit_code %in% c("SEQU", "KICA"), "SEKI", unit_code)) |>
+  group_by(unit_name, unit_code, year, month) |>
+  summarize(recreation_visitors = sum(recreation_visitors), .groups = "drop") |>
+  arrange(unit_code, year, month)
 
 # One row per park-year, one column per month (1-12)
 visits_wide <- visits |>
