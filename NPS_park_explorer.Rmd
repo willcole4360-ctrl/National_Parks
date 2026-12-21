@@ -95,7 +95,11 @@ points <- read_csv("csvs/park_info.csv") |>
     lat = latitude,
     lng = longitude
   ) |>
-  filter(designation == "National Park")
+  # not every national park has the designation "National Park" (Denali is "National Park & Preserve"),
+  # and American Samoa has no designation at all, so we match it by parkCode
+  filter(designation %in% c("National Park", "National Park & Preserve",
+                            "National Parks", "National and State Parks") |
+           parkCode == "npsa")
 
 # top 10 species per park with photos (from pull_inat_data.qmd)
 # add parkCode so sel_details() can filter by the clicked park
