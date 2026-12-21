@@ -140,9 +140,10 @@ Column {data-width=600}
 selected_id <- reactiveVal("voya") 
 
 
-# reactives 
+# reactives. 
+# when the selected id changes, reactives tracking it will auto updates their pages, shown in observeEvent triggers
 
-sel_point <- reactive({
+sel_point <- reactive({ 
   req(selected_id())
   filter(points, parkCode == selected_id())
 })
@@ -198,14 +199,14 @@ renderUI({
   selected_point <- sel_point() #establish the selected point.
   photos <- filter(park_images, parkCode == selected_point$parkCode)
   tagList( 
-    p(h3(strong(selected_point$name))),
+    p(h3(strong(selected_point$name))), # P() pulls all the tags together`
     p(selected_point$description),
     p(strong("Designation: "), selected_point$designation), # strong bolds the label
     p(strong("State(s): "), selected_point$states),
     p(strong("Coordinates: "), str_c(selected_point$lat, ", ", selected_point$lng)),
-    div(style = "overflow-x: auto; white-space: nowrap;", # one row that scrolls sideways
+    div(style = "overflow-x: auto; white-space: nowrap;", # one row that scrolls sideways for the pics
       map(seq_len(nrow(photos)), \(i) div(style = "display: inline-block; width: 500px; vertical-align: top; white-space: normal;", # repeats for each image, sets options for the display
-        img(src = photos$url[i], 
+        img(src = photos$url[i], # img() loads the image url w the following details. we set the url in src. This was a solution from the internet
             width = 500, 
             alt = photos$altText[i]), # alt text!
         p(strong(photos$title[i])),
