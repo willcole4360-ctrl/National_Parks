@@ -31,8 +31,6 @@ Column {data-width=700}
 -----------------------------------------------------------------------
 
 
-
-
 On our site, users can easily access available data for National Parks in the United States. For each National Park in the USA, this Flexdashboard displays park overview information from the [National Parks Service API](https://www.nps.gov/subjects/developer/api-documentation.htm), monthly visitor data over from the [National Parks Service website](https://irmaservices.nps.gov/), monthly weather information from [Open Meteo website](https://open-meteo.com/), and commonly seen species from the INaturalist API.
 
 
