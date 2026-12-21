@@ -96,7 +96,11 @@ points <- read_csv("csvs/park_info.csv") |>
     lat = latitude,
     lng = longitude
   ) |>
-  filter(designation == "National Park")
+  # all 63 national parks: some have a longer designation, and American Samoa's (npsa) is blank
+  filter(designation %in% c("National Park", "National Park & Preserve",
+                            "National Parks", "National and State Parks") |
+           parkCode == "npsa") |>
+  mutate(designation = replace_na(designation, "National Park"))
 
 # top 10 species per park with photos (from pull_inat_data.qmd)
 # add parkCode so sel_details() can filter by the clicked park

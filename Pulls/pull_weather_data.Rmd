@@ -14,8 +14,11 @@ library(janitor)
 
 ```{r pull park data}
 # grab info made by nps api in park_info.csv
-national_parks <- read_csv("../park_info.csv") |>
-  filter(designation == "National Park") |>
+# all 63 national parks: some have a longer designation, and American Samoa's (npsa) is blank
+national_parks <- read_csv("../csvs/park_info.csv") |>
+  filter(designation %in% c("National Park", "National Park & Preserve",
+                            "National Parks", "National and State Parks") |
+           parkCode == "npsa") |>
   select(park_code = parkCode, 
          park_name = fullName, 
          latitude, 
